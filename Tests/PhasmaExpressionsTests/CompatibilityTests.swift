@@ -1,0 +1,338 @@
+import Foundation
+import PhasmaCore
+import PhasmaExpressions
+import Testing
+
+struct Snippet: Sendable, CustomTestStringConvertible {
+    let source: String
+    let expected: PropertyValue
+    let time: Double
+    let value: PropertyValue?
+    let address: PropertyAddress?
+
+    init(_ source: String, _ expected: PropertyValue, at time: Double = 1.25,
+         value: PropertyValue? = nil, address: PropertyAddress? = nil) {
+        self.source = source
+        self.expected = expected
+        self.time = time
+        self.value = value
+        self.address = address
+    }
+
+    var testDescription: String { source }
+
+    func evaluate() throws -> PropertyValue {
+        let address = address ?? (expected.kind == .text ? ScriptedHost.sourceText
+                                  : expected.kind == .vec2 ? ScriptedHost.position : ScriptedHost.rotation)
+        let context = ExpressionContext(address: address, time: time, value: value ?? expected)
+        return try ExpressionProgram(source: source).evaluate(context, host: ScriptedHost())
+    }
+}
+
+@Suite struct ExpressionCompatibility {
+    @Test(arguments: language + collections + math + host + animation)
+    func snippet(_ snippet: Snippet) throws {
+        let result = try snippet.evaluate()
+        if let actual = result.components, let expected = snippet.expected.components {
+            #expect(result.kind == snippet.expected.kind)
+            #expect(actual.count == expected.count)
+            for (a, b) in zip(actual, expected) {
+                #expect(abs(a - b) <= 1e-10 * max(1, abs(b)))
+            }
+        } else {
+            #expect(result == snippet.expected)
+        }
+    }
+
+    @Test func fixtureCoversAtLeast150Snippets() {
+        #expect((Self.language + Self.collections + Self.math + Self.host + Self.animation).count >= 150)
+    }
+}
+
+extension ExpressionCompatibility {
+    static let language: [Snippet] = [
+        .init("time * 90", .number(112.5)),
+        .init("value + 10", .number(25), value: .number(15)),
+        .init("0x10 + 0b11 + 0o10 + .5e1", .number(32)),
+        .init("2 + 3 * 4 ** 2", .number(50)),
+        .init("2 ** 3 ** 2", .number(512)),
+        .init("17 % 5", .number(2)),
+        .init("10 / 2 - 1", .number(4)),
+        .init("-value + +true", .number(-4), value: .number(5)),
+        .init("((1 << 6) >> 1) | 2", .number(34)),
+        .init("(-1 >>> 30) & 7", .number(3)),
+        .init("~(3 ^ 2)", .number(-2)),
+        .init("freq = 2; amp = 30; wiggle(freq,amp) === wiggle(freq,amp) ? value : 0", .number(20), at: 0.5, value: .number(20)),
+        .init("x = 2; function f(){ x += 3; y = 10 }; f(); x+y", .number(15)),
+        .init("typeof Number + '/' + typeof Math", .string("function/object")),
+        .init("let x = 2; x <<= 3; x |= 4; x", .number(20)),
+        .init("let x = 3; x **= 3; x %= 5; x", .number(2)),
+        .init("let x = 2; x *= 4; x /= 2; x -= 3; x += 9; x", .number(10)),
+        .init("let x = 1; const y = x++; --x + y", .number(2)),
+        .init("let x = 2; const y = ++x; x-- + y", .number(6)),
+        .init("let a; a ??= 3; a &&= 4; a ||= 9; a", .number(4)),
+        .init("let x = 1; x\n++x\nx", .number(2)),
+        .init("1 < 2 && 3 >= 3 && 4 > 1 && 2 <= 2", .bool(true)),
+        .init("'5' == 5 && '5' !== 5 && null == undefined && null !== undefined", .bool(true)),
+        .init("false == '0' && [2] == 2 && [2] !== [2]", .bool(true)),
+        .init("let obj={}; obj === obj && !(obj === {})", .bool(true)),
+        .init("true || (1).missing()", .bool(true)),
+        .init("0 && (1).missing()", .number(0)),
+        .init("undefined ?? 21", .number(21)),
+        .init("!NaN && !'' && !null && !![] && !!{}", .bool(true)),
+        .init("false ? 1 : true ? 2 : 3", .number(2)),
+        .init("typeof missing", .string("undefined")),
+        .init("typeof Math.sin", .string("function")),
+        .init("typeof null", .string("object")),
+        .init("typeof (void 4)", .string("undefined")),
+        .init("'n=' + 7", .string("n=7")),
+        .init("\"double\" + ' single'", .string("double single")),
+        .init("'\\u0041' + '\\x42' + '\\uD83D\\uDE42'", .string("AB🙂")),
+        .init("`counter ${(2.5).toFixed(1)}: ${`nested ${1 + 2}`}`", .string("counter 2.5: nested 3")),
+        .init("`x=${({x: 4}).x}`", .string("x=4")),
+        .init("/* ignored \n */ let x = 3 // next statement\nx *= 5\nx", .number(15)),
+        .init("let x = 3, y = 4; (x++, y++, x * y)", .number(20)),
+        .init("if (time < 2) { 21 } else { 44 }", .number(21)),
+        .init("if (false) 1; else if (true) 2; else 3;", .number(2)),
+        .init("var x = 1; { let x = 2; x += 6 }; x", .number(1)),
+        .init("let y = x; if (false) { var x = 2 }; typeof y", .string("undefined")),
+        .init("let result = foo(3); function foo(x) { return twice(x + 1); function twice(n) { return n * 2 } }; result", .number(8)),
+        .init("function make(n) { return x => x + n }; make(6)(7)", .number(13)),
+        .init("let f = (a,b) => { const s=a+b; return s*s }; f(2,3)", .number(25)),
+        .init("let f = () => ({x: 8}); f().x", .number(8)),
+        .init("let f = function fac(n){ return n <= 1 ? 1 : n*fac(n-1) }; f(5)", .number(120)),
+        .init("function f(){ return\n10 }; typeof f()", .string("undefined")),
+        .init("return 7; 9", .number(7)),
+        .init("let sum=0; for (let i=0; i<5; i++) { if(i===2) continue; sum+=i }; sum", .number(8)),
+        .init("let n=0; for (;;) { if (++n===7) break }; n", .number(7)),
+        .init("let sum=0; for (const x of [2,3,5]) sum+=x; sum", .number(10)),
+        .init("let out=''; for (let k in {b:2,1:3,a:1}) out+=k; out", .string("1ba")),
+        .init("let i=0; let a=[1]; for (const x of a) { i += x; if(x<3) a.push(x+1) }; i", .number(6)),
+        .init("let a=[]; for (let i=0;i<3;i++) a.push(()=>i); a.map(f=>f()).join('')", .string("012")),
+        .init("let a=[]; for (var i=0;i<3;i++) a.push(()=>i); a.map(f=>f()).join('')", .string("333")),
+        .init("let i=0; while (i<4) i++; i", .number(4)),
+        .init("let i=0; do { i++ } while(false); i", .number(1)),
+        .init("let i=0; do { if (++i<3) continue; break } while(i<9); i", .number(3)),
+        .init("let s=0; switch (2) { case 1: s=1; break; default: s=4; case 2: s+=2; case 3: s+=3; break; }; s", .number(5)),
+        .init("switch (9) { case 1: 4; break; default: 8; }", .number(8)),
+        .init("try { throw new Error('oops') } catch (e) { e.message }", .string("oops")),
+        .init("({}) + 1", .string("[object Object]1")),
+        .init("try { throw 'oops' } catch (e) { e.toUpperCase() }", .string("OOPS")),
+        .init("try { throw { n: 3 } } catch (e) { e.n * 2 }", .number(6)),
+        .init("try { null.foo } catch { 6 }", .number(6)),
+        .init("let x=0; try { x=2 } finally { x+=5 }; x", .number(7)),
+        .init("function f(){ try { return 2 } finally { return 4 } }; f()", .number(4)),
+        .init("let x=3; const a={ x }; a.y=8; a.x + a.y", .number(11)),
+        .init("let a={x:4}; delete a.x; 'x' in a", .bool(false)),
+        .init("[] instanceof Array && {x: 2} instanceof Object", .bool(true)),
+        .init("let a = [1,2]; a[0] += 9; a[0]", .number(10)),
+        .init("let a = [4,5]; let b = a; b.length = 1; a.length", .number(1)),
+        .init("let a=[2]; 0 in a && 'length' in a && !(2 in a)", .bool(true)),
+    ]
+
+    static let collections: [Snippet] = [
+        .init("[1,2,].length", .number(2)),
+        .init("let a=[2]; a.push(3,4); a.shift()+a.pop()", .number(6)),
+        .init("let a=[2]; a.unshift(1); a.join('-')", .string("1-2")),
+        .init("[1,2,3,4].slice(-3,-1).join('/')", .string("2/3")),
+        .init("let a=[1,2,3]; a.splice(1,1,9)[0] + a[1]", .number(11)),
+        .init("[1,2].concat([3],4).reverse().join('')", .string("4321")),
+        .init("[1,2,2].indexOf(2) + [1,2,2].lastIndexOf(2)", .number(3)),
+        .init("[NaN].includes(NaN) && [NaN].indexOf(NaN) === -1", .bool(true)),
+        .init("[1,2,3].at(-1)", .number(3)),
+        .init("[10,4,2].sort((a,b)=>a-b).join(',')", .string("2,4,10")),
+        .init("[10,4,2].sort().join(',')", .string("10,2,4")),
+        .init("[1,2,3,4].map((v,i)=>v+i).filter(x=>x>3).reduce((a,b)=>a+b,0)", .number(12)),
+        .init("[1,2,3].reduceRight((a,b)=>a-b)", .number(0)),
+        .init("let s=0; [1,2,3].forEach(x=>s+=x); s", .number(6)),
+        .init("[2,4,6].every(x=>x%2===0) && [2,4,6].some(x=>x===4)", .bool(true)),
+        .init("[2,4,6].find(x=>x>2) + [2,4,6].findIndex(x=>x===6)", .number(6)),
+        .init("let a=[,undefined,3]; (0 in a) === false && 1 in a && a.length === 3", .bool(true)),
+        .init("let a=[1,2,3]; delete a[1]; a.map(x=>x*2).join('-')", .string("2--6")),
+        .init("[,undefined].indexOf(undefined)", .number(1)),
+        .init("Array.from(Array(3), (v,i)=>i).join('')", .string("012")),
+        .init("Array(3).fill(7,1).join('-')", .string("-7-7")),
+        .init("Array.isArray(Array.of(2,3))", .bool(true)),
+        .init("Array.from('ab', (s,i)=>s+i).join('')", .string("a0b1")),
+        .init("Array.from({length: 2, 0: 10, 1: 20}).join('-')", .string("10-20")),
+        .init("Object.keys({b:2,2:3,a:4,1:8}).join('')", .string("12ba")),
+        .init("Object.values({a:3,b:4}).join('') + Object.entries({z:8})[0][0]", .string("34z")),
+        .init("Object.hasOwn({x:null},'x')", .bool(true)),
+        .init("String(4) + Number('2') + Boolean(1)", .string("42true")),
+        .init("String.fromCharCode(65,66) + String.fromCodePoint(0x1f642)", .string("AB🙂")),
+        .init("' a, b '.trim().split(',').map(s=>s.trim().toUpperCase()).join('-')", .string("A-B")),
+        .init("'AbCd'.toLowerCase().substring(3,1)", .string("bc")),
+        .init("'abcd'.slice(-2) + 'abcd'.substr(1,2)", .string("cdbc")),
+        .init("'abc'.indexOf('b') + 'ababa'.lastIndexOf('ba')", .number(4)),
+        .init("'abc'.startsWith('b',1) && 'abc'.endsWith('b',2) && 'abc'.includes('c')", .bool(true)),
+        .init("'a🙂b'.length + 'ABC'.charCodeAt(1)", .number(70)),
+        .init("'a🙂b'.codePointAt(1)", .number(128578)),
+        .init("'abc'.at(-1) + 'Ab'.charAt(0)", .string("cA")),
+        .init("'xy'.repeat(3).slice(1,5)", .string("yxyx")),
+        .init("'7'.padStart(3,'0').padEnd(5,'-')", .string("007--")),
+        .init("' a '.trimStart().trimEnd().concat('b')", .string("ab")),
+        .init("'aba'.replace('a','[$&]')", .string("[a]ba")),
+        .init("'aba'.replaceAll('a',(s,i)=>s+i)", .string("a0ba2")),
+        .init("'ab'.replaceAll('', '-')", .string("-a-b-")),
+        .init("'abcd'.split('',2).join('')", .string("ab")),
+        .init("parseInt(' -0x20x') + parseInt('101stop', 2)", .number(-27)),
+        .init("parseFloat(' 1.5e2 px') + parseFloat('4e-')", .number(154)),
+        .init("isNaN(Number('bad')) && Number.isNaN(NaN) && Number.isNaN('bad')===false", .bool(true)),
+        .init("isFinite('4') && !Number.isFinite('4') && Number.isInteger(3) && !Number.isSafeInteger(1e20)", .bool(true)),
+        .init("Number.parseInt('12pt') + Number.parseFloat('2.5pt')", .number(14.5)),
+        .init("(2.5).toFixed(0) + '/' + (-2.5).toFixed(0)", .string("3/-3")),
+        .init("(12.345).toFixed(2) + '/' + (31).toString(16)", .string("12.35/1f")),
+        .init("(1.2).toExponential(2) + '/' + (123.45).toPrecision(3)", .string("1.20e+0/123")),
+        .init("(255).valueOf() + Number.EPSILON", .number(255)),
+    ]
+
+    static let math: [Snippet] = [
+        .init("Math.abs(-4) + Math.acos(1) + Math.acosh(1)", .number(4)),
+        .init("Math.asin(1) + Math.atan(1) + Math.atan2(1,1)", .number(.pi)),
+        .init("Math.asinh(0) + Math.atanh(0) + Math.cbrt(27)", .number(3)),
+        .init("Math.ceil(2.1) + Math.floor(4.9) + Math.trunc(-3.5)", .number(4)),
+        .init("Math.cos(0) + Math.cosh(0) + Math.sin(Math.PI / 2)", .number(3)),
+        .init("Math.exp(0) + Math.expm1(0) + Math.sinh(0) + Math.tanh(0) + Math.tan(0)", .number(1)),
+        .init("Math.log(Math.E) + Math.log10(100) + Math.log2(8) + Math.log1p(0)", .number(6)),
+        .init("Math.max(2,7,4) + Math.min(2,7,4) + Math.pow(2,3)", .number(17)),
+        .init("Math.sqrt(81) + Math.hypot(3,4) + Math.sign(-8)", .number(13)),
+        .init("Math.clz32(8) + Math.imul(0xffffffff,3)", .number(25)),
+        .init("Math.round(-1.5) + Math.round(1.5) + Math.fround(1.25) + Math.f16round(1.5)", .number(3.75)),
+        .init("Math.sumPrecise([1e20,1,-1e20])", .number(1)),
+        .init("Math.sumPrecise([Number.MAX_VALUE,Number.MAX_VALUE,-Number.MAX_VALUE]) === Number.MAX_VALUE", .bool(true)),
+        .init("Math.sumPrecise([Number.MIN_VALUE,Number.MIN_VALUE]) === Number.MIN_VALUE*2", .bool(true)),
+        .init("Math.sumPrecise([1,2**-53]) === 1 && Math.sumPrecise([1,2**-53,Number.MIN_VALUE]) === 1+Number.EPSILON", .bool(true)),
+        .init("isNaN(Math.pow(1,Infinity)) && isNaN(Math.pow(1,NaN)) && Math.pow(NaN,0)===1", .bool(true)),
+        .init("Math.LN2 * Math.LOG2E + Math.LN10 * Math.LOG10E + Math.SQRT1_2 * Math.SQRT2", .number(3)),
+        .init("value + [10, 0]", .vec2(Vec2(20, 15)), value: .vec2(Vec2(10, 15))),
+        .init("[1,2] + [3,4]", .vec2(Vec2(4, 6))),
+        .init("[1,2] * 2", .vec2(Vec2(2, 4))),
+        .init("-[1,2] + 3", .vec2(Vec2(2, 1))),
+        .init("2 * [1,3,7] - 1", .vec3(Vec3(1, 5, 13))),
+        .init("[1,2,3] / [1,2,3]", .vec3(Vec3(1, 1, 1))),
+        .init("add([10,20],[1,2,3])", .vec3(Vec3(11, 22, 3))),
+        .init("div(mul(sub([8,6], [2,2]), 2), 4)", .vec2(Vec2(3, 2))),
+        .init("length([3,4]) + length([1,2],[4,6])", .number(10)),
+        .init("normalize([3,4])", .vec2(Vec2(0.6, 0.8))),
+        .init("dot([1,2],[4,5])", .number(14)),
+        .init("cross([1,0],[0,1])", .vec3(Vec3(0, 0, 1))),
+        .init("cross([1,0,0],[0,1,0])", .vec3(Vec3(0, 0, 1))),
+        .init("clamp([0,5,12],1,10)", .vec3(Vec3(1, 5, 10))),
+        .init("lookAt([0,0,0],[1,0,0])", .vec3(Vec3(0, 90, 0))),
+        .init("lookAt([1,2,3],[1,3,3])", .vec3(Vec3(-90, 0, 0))),
+        .init("degreesToRadians(180) * radiansToDegrees(1)", .number(180)),
+        .init("rgbToHsl([1,0,0,0.25])", .color(RGBAColor(red: 0, green: 1, blue: 0.5, alpha: 0.25))),
+        .init("hslToRgb([1/3,1,0.5])", .color(RGBAColor(red: 0, green: 1, blue: 0, alpha: 1))),
+        .init("hexToRgb('#00ff0080')", .color(RGBAColor(red: 0, green: 1, blue: 0, alpha: 128 / 255))),
+        .init("hexToRgb('0xabcdef')[0]", .number(171 / 255)),
+    ]
+
+    static let host: [Snippet] = [
+        .init("thisComp.layer('Null 1').transform.position", .vec2(Vec2(112.5, 225))),
+        .init("thisComp.layer(1).position + [1,1]", .vec2(Vec2(113.5, 226))),
+        .init("thisComp.layer(thisLayer,-1).name", .string("Null 1")),
+        .init("thisComp.layer('Null '+1).name", .string("Null 1")),
+        .init("layer(1).position[0]", .number(112.5)),
+        .init("comp('Alt').width + comp('Alt').height + comp('Alt').duration", .number(1004)),
+        .init("comp('Alt').frameDuration", .number(1 / 24)),
+        .init("thisComp.name + '/' + thisComp.numLayers", .string("Main/3")),
+        .init("[thisComp.width/2,thisComp.height/2]", .vec2(Vec2(960, 540))),
+        .init("thisComp.bgColor", .color(RGBAColor(red: 0.25, green: 0.5, blue: 0.75, alpha: 1))),
+        .init("colorDepth", .number(16)),
+        .init("thisLayer.index + index", .number(4)),
+        .init("thisLayer.name + '/' + parent.name", .string("Follower/Null 1")),
+        .init("hasParent && thisLayer.hasParent", .bool(true)),
+        .init("thisLayer.width + thisLayer.height + inPoint + outPoint + startTime", .number(189)),
+        .init("thisLayer.scale + thisLayer.anchorPoint", .vec2(Vec2(150, 140))),
+        .init("thisLayer.opacity + thisComp.layer(1).rotation", .number(1076.25)),
+        .init("effect('Glow')('Radius')", .number(13.25)),
+        .init("thisLayer.effect(1)(1).value", .number(13.25)),
+        .init("mask('Mask 1').maskOpacity + thisLayer.mask(1).maskOpacity", .number(180)),
+        .init("content('Rect').size + content('Rect').content('Fill').size", .vec2(Vec2(120, 160))),
+        .init("thisComp.layer('Title').text.sourceText.toUpperCase()", .string("ORIGINAL")),
+        .init("thisComp.layer(3).text.sourceText.length", .number(8)),
+        .init("thisComp.layer(3).sourceRectAtTime(2).width + sourceRectAtTime(time).left", .number(392)),
+        .init("sourceRectAtTime().top + sourceRectAtTime().height", .number(75)),
+        .init("thisComp.marker.numKeys + marker.key('beat').index", .number(3)),
+        .init("thisComp.marker.key('intro').time + thisComp.marker.nearestKey(5).time", .number(7)),
+        .init("thisLayer.marker.key(1).comment", .string("beat")),
+        .init("toComp([1,2], 2)", .vec2(Vec2(14, 26))),
+        .init("fromComp([14,26], 2)", .vec2(Vec2(1, 2))),
+        .init("thisLayer.parent.toCompVec([1,2])", .vec2(Vec2(2, 6))),
+        .init("fromCompVec([2,6])", .vec2(Vec2(1, 2))),
+        .init("toWorld([1,2,3], 2)", .vec3(Vec3(33, 42, 8))),
+        .init("fromWorld([33,42,8], 2)", .vec3(Vec3(1, 2, 3))),
+        .init("toWorldVec([1,2,3]) + fromWorldVec([2,3,4])", .vec3(Vec3(3, 5, 7))),
+        .init("thisProperty.name + '/' + thisProperty.propertyGroup(1).name", .string("Rotation/Transform")),
+        .init("propertyIndex + thisProperty.propertyGroup(2).index", .number(6)),
+        .init("thisProperty.propertyGroup(0).value", .number(47), value: .number(47)),
+        .init("thisProperty.propertyGroup(1).opacity", .number(75)),
+        .init("thisProperty.numKeys + numKeys", .number(6)),
+        .init("nearestKey(1).index + key(2).time + key(3).value", .number(63)),
+        .init("thisProperty.valueAtTime(1) + thisComp.layer(1).rotation.valueAtTime(1)", .number(1011)),
+        .init("thisComp.layer(1).position.valueAtTime(time - index * thisComp.frameDuration)", .vec2(Vec2(111.833333333333, 223.666666666667))),
+        .init("velocity + velocityAtTime(3) + speed + speedAtTime(3)", .number(60)),
+        .init("thisComp.layer(2).position.speed", .number(13)),
+        .init("thisComp.layer(2).position.velocityAtTime(2)", .vec2(Vec2(5, 12))),
+        .init("timeToFrames()", .number(67)),
+        .init("framesToTime(12,24)", .number(0.5)),
+        .init("framesToTime(60)", .number(2)),
+        .init("timeToFrames(-0.01,30) + timeToFrames(0.01,30,true)", .number(0)),
+        .init("timeToTimecode(1.5,24)", .string("00:00:01:12")),
+        .init("timeToCurrentFormat(1.5,24)", .string("00:00:01:12")),
+        .init("timeToNTSCTimecode(60.06,true)", .string("00:01:00;02")),
+        .init("timeToFeetAndFrames(1,30,16)", .string("1+14")),
+        .init("`COUNT ${(time*10).toFixed(1)}`", .text(TextDocument(text: "COUNT 12.5")), value: .text(TextDocument(text: "Label"))),
+    ]
+
+    static let animation: [Snippet] = [
+        .init("linear(time, 0, 2, [0, 0], [100, 200])", .vec2(Vec2(62.5, 125))),
+        .init("linear(0.25,10,30)", .number(15)),
+        .init("linear(-0.2,10,20) + linear(1.1,10,20)", .number(30)),
+        .init("ease(0.25, 0, 1, 0, 64)", .number(10)),
+        .init("easeIn(0.25, 0, 16) + easeOut(0.25, 0, 16)", .number(8)),
+        .init("ease(0.5,[0,0],[10,20])", .vec2(Vec2(5, 10))),
+        .init("easeIn(0.5,0,1,[0,0],[20,40])", .vec2(Vec2(5, 10))),
+        .init("easeOut(0.5,0,1,[0,0],[20,40])", .vec2(Vec2(15, 30))),
+        .init("loopOut('cycle')", .number(10), at: 5),
+        .init("loopOut()", .number(20), at: 6),
+        .init("loopOut('pingpong')", .number(40), at: 5),
+        .init("loopOut('offset')", .number(70), at: 5),
+        .init("loopOut('continue')", .number(80), at: 5),
+        .init("loopOut('cycle',1)", .number(40), at: 5),
+        .init("loopOutDuration('cycle',1)", .number(50), at: 5.5),
+        .init("loopOutDuration('pingpong',2)", .number(40), at: 5),
+        .init("loopOutDuration('offset',2)", .number(80), at: 5),
+        .init("loopOutDuration('continue',2)", .number(80), at: 5),
+        .init("loopIn('cycle')", .number(40), at: -1),
+        .init("loopIn('pingpong')", .number(10), at: -1),
+        .init("loopIn('offset')", .number(-20), at: -1),
+        .init("loopIn('continue')", .number(-10), at: -1),
+        .init("loopInDuration('cycle',1)", .number(5), at: -0.5),
+        .init("loopInDuration('pingpong',2)", .number(10), at: -1),
+        .init("loopInDuration('offset',2)", .number(-10), at: -1),
+        .init("loopInDuration('continue',2)", .number(-10), at: -1),
+        .init("loopIn() + loopOut()", .number(12), at: 1, value: .number(6)),
+        .init("loopOut()", .number(0.5), at: 5,
+              address: ScriptedHost.address(.timeRemap)),
+        .init("loopOut()", .vec2(Vec2(1,2)), at: 5, address: ScriptedHost.position),
+        .init("smooth(2,5,1)", .number(10)),
+        .init("smooth(2,3,2)", .number(70 / 3)),
+        .init("smooth(0,5,3)", .number(40)),
+        .init("wiggle(0,30)", .number(9), at: 0.5, value: .number(9)),
+        .init("wiggle(2,30,0,0.5)", .number(9), value: .number(9)),
+        .init("wiggle(2,0,3,0.5,1)", .number(10)),
+        .init("temporalWiggle(2,0,3,0.5,1)", .number(10)),
+        .init("thisComp.layer(1).position.wiggle(2,0,1,0.5,1)", .vec2(Vec2(110, 220))),
+        .init("seedRandom(1,true); random(10,10) + gaussRandom(3,3)", .number(13)),
+        .init("random([2,4],[2,4])", .vec2(Vec2(2,4))),
+        .init("random(0) + gaussRandom(0)", .number(0)),
+        .init("noise(0) + noise([1,2]) + noise([1,2,3])", .number(0)),
+        .init("let r=Math.random(); r>=0 && r<1 && random() !== r", .bool(true)),
+        .init("let n = nearestKey(time).index; if(key(n).time > time) n--; if(n>0){ let t=time-key(n).time; value + velocityAtTime(key(n).time-0.001)*Math.sin(t*2*Math.PI)*Math.exp(-t) }else{value}",
+              .number(22 + 10 * exp(-0.25)), at: 2.25, value: .number(22)),
+        .init("let k=nearestKey(time); let t=time-k.time; let v=velocityAtTime(k.time-0.001); let amp=0.1; value + v*amp*Math.sin(2*Math.PI*t)*Math.exp(-2*t)",
+              .number(25 + exp(-0.5)), at: 2.25, value: .number(25)),
+        .init("valueAtTime(time-thisComp.frameDuration*3)", .number(11.5)),
+    ]
+}

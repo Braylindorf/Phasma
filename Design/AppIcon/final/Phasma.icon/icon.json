@@ -1,0 +1,27 @@
+{
+  "fill": {
+    "linear-gradient": [
+      "extended-srgb:0.13725,0.41961,1.00000,1.00000",
+      "extended-srgb:0.13725,0.41961,1.00000,1.00000"
+    ]
+  },
+  "groups": [
+    {
+      "layers": [
+        {
+          "image-name": "starburst.png",
+          "name": "Opaque white glass"
+        }
+      ],
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0
+      }
+    }
+  ],
+  "supported-platforms": {
+    "squares": [
+      "macOS"
+    ]
+  }
+}

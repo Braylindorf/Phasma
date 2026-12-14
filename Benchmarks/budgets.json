@@ -1,0 +1,20 @@
+{
+  "Launch to usable window (s)": {"shell.launch_to_window_s": {"max": 0.8}},
+  "M1 full uncached GPU / plan + encode (ms, p95)": {"M1.full.gpu_ms": {"max": 12}, "M1.full.plan_and_encode_ms": {"max": 3}},
+  "M2 half uncached GPU / plan + encode (ms, p95)": {"M2.half.gpu_ms": {"max": 18}, "M2.half.plan_and_encode_ms": {"max": 4}},
+  "M2 full uncached GPU (ms, p95)": {"M2.full.gpu_ms": {"max": 35}},
+  "M1 uncached preview at 30 Hz (300 frames)": {"M1.preview_frames": {"min": 299}, "M1.dropped": {"max": 1}},
+  "M2 uncached half preview (fps)": {"M2.preview_fps": {"min": 30}},
+  "M1 scrub draft / exact (ms, p95)": {"M1.scrub_draft_ms": {"max": 33}, "M1.scrub_exact_ms": {"max": 80}},
+  "M2 scrub draft / exact (ms, p95)": {"M2.scrub_draft_ms": {"max": 60}, "M2.scrub_exact_ms": {"max": 180}},
+  "M1 move one title": {"M1.signature.pixels_moved": {"min": 1}, "M1.signature.pixels_equal": {"min": 1}, "M1.signature.new_sources": {"max": 0}, "M1.signature.rasterized": {"max": 0}, "M1.signature.filtered": {"max": 0}, "M1.signature.adjustments": {"max": 0}, "M1.signature.other_text_shaped": {"max": 0}},
+  "RAM preview and offline click": {"ram.frames": {"min": 6}, "ram.cached": {"min": 6}, "ram.dropped": {"max": 0}, "ram.pixel_mismatches": {"max": 0}, "ram.max_offset_ms": {"max": 16.6666666667}},
+  "Commit 1,000 layers / 20,000 keys (ms, p95)": {"editor.commit_ms": {"max": 2}},
+  "Timeline scroll offscreen at 120 Hz (ms, p95)": {"editor.timeline_ms": {"max": 4}},
+  "Main thread per input event: scrub / key drag / layer drag (ms, beyond the bench loop)": {"shell.scrub_beyond_model_per_event_ms": {"max": 1}, "shell.keyframe_drag_beyond_model_per_event_ms": {"max": 1}, "shell.layer_drag_beyond_model_per_event_ms": {"max": 1}},
+  "Idle CPU / GPU": {"shell.idle_cpu_percent": {"max": 0}, "shell.idle_gpu_commands": {"max": 0}},
+  "M1 ProRes 4444 export (× real time)": {"M1.export.proRes4444.realtime": {"min": 1.5}},
+  "M2 ProRes 4444 export (× real time)": {"M2.export.proRes4444.realtime": {"min": 0.7}},
+  "M1 peak preview footprint (GB)": {"M1.footprint_gb": {"max": 2.5}},
+  "M2 peak preview footprint (GB)": {"M2.footprint_gb": {"max": 3}}
+}
