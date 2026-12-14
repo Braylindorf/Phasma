@@ -158,7 +158,10 @@ import PhasmaCore
 
     @Test func keyIconsFollowInterpolation() {
         var key = Keyframe(time: .zero, value: .number(0))
-        #expect(KeyIcon(key) == KeyIcon(left: .diamond, right: .diamond, isRoving: false))
+        let linear = KeyIcon(key)
+        #expect(linear.left == .diamond)
+        #expect(linear.right == .diamond)
+        #expect(!linear.isRoving)
         key.interpolationOut = .hold
         #expect(KeyIcon(key).right == .square && KeyIcon(key).left == .diamond)
         key.interpolationIn = .bezier
@@ -172,14 +175,5 @@ import PhasmaCore
         key.isAutoBezier = false
         key.easeOut = [TemporalEase(influence: 0.4, speed: 5)]
         #expect(KeyIcon(key).left == .hourglass)
-    }
-}
-
-extension KeyIcon {
-    init(left: KeyIconShape, right: KeyIconShape, isRoving: Bool) {
-        self.init(Keyframe(time: .zero, value: .number(0)))
-        self.left = left
-        self.right = right
-        self.isRoving = isRoving
     }
 }
