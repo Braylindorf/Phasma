@@ -308,10 +308,11 @@ private final class SamplePreviewClock: PreviewClock {
     }
 
     func advance(to time: MediaTime) {
-        let wake = state.withLock {
-            $0.time = time
-            defer { $0.wake = nil }
-            return $0.wake
+        let wake = state.withLock { current in
+            current.time = time
+            let pending = current.wake
+            current.wake = nil
+            return pending
         }
         wake?.resume()
     }
