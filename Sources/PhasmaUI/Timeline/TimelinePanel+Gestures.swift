@@ -502,8 +502,8 @@ extension TimelinePanelView {
         if overlay.hoverRow != row {
             overlay.hoverRow = row
             // A row that can't be used says why (a newer version's selector, Clip to Line on a path).
-            let help = row.flatMap { help(forRow: $0) }
-            if inputView.toolTip != help { inputView.toolTip = help }
+            let rowHelp = row.flatMap { self.help(forRow: $0) }
+            if inputView.toolTip != rowHelp { inputView.toolTip = rowHelp }
         }
     }
 
