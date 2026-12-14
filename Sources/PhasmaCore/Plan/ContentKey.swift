@@ -76,11 +76,18 @@ public struct ContentHasher: Sendable {
     }
 
     public mutating func combine(_ value: UUID) {
+        // Pack four bytes at a time to keep overload resolution small on Swift 6.3.
+        // The two little-endian words and their order are part of the disk cache format.
+        func pack(_ a: UInt8, _ b: UInt8, _ c: UInt8, _ d: UInt8) -> UInt64 {
+            let low = UInt64(a) | (UInt64(b) << 8)
+            let high = UInt64(c) | (UInt64(d) << 8)
+            return low | (high << 16)
+        }
         let u = value.uuid
-        combine(UInt64(u.0) | UInt64(u.1) << 8 | UInt64(u.2) << 16 | UInt64(u.3) << 24
-                | UInt64(u.4) << 32 | UInt64(u.5) << 40 | UInt64(u.6) << 48 | UInt64(u.7) << 56)
-        combine(UInt64(u.8) | UInt64(u.9) << 8 | UInt64(u.10) << 16 | UInt64(u.11) << 24
-                | UInt64(u.12) << 32 | UInt64(u.13) << 40 | UInt64(u.14) << 48 | UInt64(u.15) << 56)
+        let first = pack(u.0, u.1, u.2, u.3) | (pack(u.4, u.5, u.6, u.7) << 32)
+        let second = pack(u.8, u.9, u.10, u.11) | (pack(u.12, u.13, u.14, u.15) << 32)
+        combine(first)
+        combine(second)
     }
 
     public mutating func combine(_ key: ContentKey) {

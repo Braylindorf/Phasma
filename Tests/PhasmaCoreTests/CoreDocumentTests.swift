@@ -5,6 +5,16 @@ import Testing
 private func t(_ seconds: Double) -> MediaTime { MediaTime(seconds: seconds) }
 
 struct CoreDocumentTests {
+    @Test func uuidContentKeysPreserveBothLittleEndianWords() throws {
+        let id = try #require(UUID(uuidString: "00112233-4455-6677-8899-AABBCCDDEEFF"))
+        var actual = ContentHasher()
+        actual.combine(id)
+        var expected = ContentHasher()
+        expected.combine(0x7766_5544_3322_1100 as UInt64)
+        expected.combine(0xFFEE_DDCC_BBAA_9988 as UInt64)
+        #expect(actual.finalize() == expected.finalize())
+    }
+
     @Test func precomposeRetainsSampledClockAndLinks() throws {
         var project = Project()
         var comp = Composition(size: PixelSize(width: 200, height: 100))
