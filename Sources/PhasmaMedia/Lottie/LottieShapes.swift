@@ -227,11 +227,17 @@ private enum LottieGradient {
         guard let numbers = lottieNumbers(raw), colorCount <= numbers.count / 4 else { return nil }
         let colorEnd = colorCount * 4
         guard (numbers.count - colorEnd).isMultiple(of: 2) else { return nil }
-        let colors = stride(from: 0, to: colorEnd, by: 4).map { i in
-            (numbers[i], RGBAColor(red: numbers[i + 1], green: numbers[i + 2], blue: numbers[i + 3]))
-        }.sorted { $0.0 < $1.0 }
-        let opacity = stride(from: colorEnd, to: numbers.count, by: 2)
-            .map { (numbers[$0], numbers[$0 + 1]) }.sorted { $0.0 < $1.0 }
+        var colors: [(Double, RGBAColor)] = []
+        for i in stride(from: 0, to: colorEnd, by: 4) {
+            let rgb = RGBAColor(red: numbers[i + 1], green: numbers[i + 2], blue: numbers[i + 3])
+            colors.append((numbers[i], rgb))
+        }
+        colors.sort { $0.0 < $1.0 }
+        var opacity: [(Double, Double)] = []
+        for i in stride(from: colorEnd, to: numbers.count, by: 2) {
+            opacity.append((numbers[i], numbers[i + 1]))
+        }
+        opacity.sort { $0.0 < $1.0 }
         let sharedOffsets = Set(colors.map { $0.0 })
         let additional = Set(opacity.map { $0.0 }).subtracting(sharedOffsets)
         let addedColors = additional.compactMap { offset -> (Double, RGBAColor)? in
