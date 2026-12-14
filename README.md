@@ -4,12 +4,29 @@ Animate a title, key a foreground or composite a shot on an Apple silicon Mac. P
 combines a layer timeline, a graph editor and a Metal viewer. Preview text animations
 on your own words, adjust the timing, then queue a movie or an image sequence.
 
-**macOS 26 or later · Apple silicon · [Build from source](#build-from-source) · [Apache 2.0](LICENSE)**
+**[Download Phasma 1.0.0](https://github.com/Braylindorf/Phasma/releases/tag/v1.0.0) · macOS 26 or later · Apple silicon · [Apache 2.0](LICENSE)**
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/workspace-dark.png">
   <img alt="Phasma’s Main Title composition in the viewer with its layers and animation timeline" src="docs/images/workspace-light.png">
 </picture>
+
+## Install a packaged build
+
+Download [Phasma-1.0.0-arm64.zip](https://github.com/Braylindorf/Phasma/releases/download/v1.0.0/Phasma-1.0.0-arm64.zip)
+and its [SHA-256 checksum](https://github.com/Braylindorf/Phasma/releases/download/v1.0.0/Phasma-1.0.0-arm64.zip.sha256)
+into the same folder. Run these commands there to verify the archive and the extracted
+app before dragging Phasma to Applications.
+
+```sh
+shasum -a 256 -c Phasma-1.0.0-arm64.zip.sha256
+ditto -x -k Phasma-1.0.0-arm64.zip Phasma-1.0.0
+codesign --verify --deep --strict Phasma-1.0.0/Phasma.app
+```
+
+The app is signed ad hoc and has no Apple notarization. macOS may block a downloaded
+copy. The signature checks integrity and carries no verified publisher identity.
+Read the [release notes](CHANGELOG.md) before opening a project from a development build.
 
 ## Build from source
 
@@ -24,21 +41,6 @@ open build/Phasma.app
 Swift Package Manager resolves [PrismColor 1.0.0](https://github.com/Braylindorf/PrismColor/tree/v1.0.0)
 from the public package on the first build. Everything else uses Apple frameworks.
 No signing account or sibling checkout is required.
-
-## Install a packaged build
-
-For the 1.0.0 release, put `Phasma-1.0.0-arm64.zip` and its matching checksum in the
-same folder. Verify the archive and the extracted app before dragging Phasma to Applications.
-
-```sh
-shasum -a 256 -c Phasma-1.0.0-arm64.zip.sha256
-ditto -x -k Phasma-1.0.0-arm64.zip Phasma-1.0.0
-codesign --verify --deep --strict Phasma-1.0.0/Phasma.app
-```
-
-The app is signed ad hoc and has no Apple notarization. macOS may block a downloaded
-copy. The signature checks integrity and carries no verified publisher identity.
-Read the [release notes](CHANGELOG.md) before opening a project from a development build.
 
 ## Make a title
 
@@ -64,10 +66,12 @@ Read the [release notes](CHANGELOG.md) before opening a project from a developme
 
 ## Feedback and development
 
-Created by **Braylin**. Bug reports are welcome in [Issues](https://github.com/Braylindorf/Phasma/issues/new?template=bug.yml).
-For sensitive reports, follow [Security](SECURITY.md).
+Phasma is a personal project by **Braylin**. **Issues are welcome. I don’t accept pull requests.**
 
-Phasma is a solo project and does not accept pull requests. See [Contributing](CONTRIBUTING.md)
-for local checks and [Benchmarks](Benchmarks/README.md) for the reference compositions.
-Phasma uses the [Apache License 2.0](LICENSE). See [NOTICE](NOTICE) for credits, including
-PrismColor and the other tools in the suite.
+[Open an issue](https://github.com/Braylindorf/Phasma/issues/new/choose) to share feedback or
+[report a bug](https://github.com/Braylindorf/Phasma/issues/new?template=bug.yml) with steps to
+reproduce it. For security problems, follow the [security policy](SECURITY.md).
+
+You’re free to fork Phasma under the [Apache License 2.0](LICENSE). See [NOTICE](NOTICE)
+for credits, [Contributing](CONTRIBUTING.md) for local checks and
+[Benchmarks](Benchmarks/README.md) for the reference compositions.

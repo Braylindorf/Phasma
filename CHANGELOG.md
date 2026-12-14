@@ -1,6 +1,6 @@
 # Phasma release notes
 
-## 1.0.0 · Build 2 · Release candidate · December 13, 2026
+## 1.0.0 · Build 2 · December 13, 2026
 
 Phasma is a native motion graphics and compositing app for Apple silicon Macs running macOS 26 or later.
 

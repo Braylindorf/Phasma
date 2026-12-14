@@ -1,6 +1,7 @@
 # Working on Phasma
 
-Phasma is a solo project. Bug reports are welcome through [Issues](https://github.com/Braylindorf/Phasma/issues/new?template=bug.yml).
+Phasma is a personal project by Braylin. [Issues](https://github.com/Braylindorf/Phasma/issues) are welcome.
+For bugs, use the [bug report form](https://github.com/Braylindorf/Phasma/issues/new?template=bug.yml).
 Please include the app build, macOS version, chip, composition settings and steps from a
 new project. Use synthetic samples and follow [Security](SECURITY.md) for private reports.
 This repository does not accept pull requests.
